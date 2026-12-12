@@ -40,6 +40,13 @@ class EventListingQuerysetMixin:
     filter_backends = [filters.SearchFilter]
     search_fields = ["title", "description", "event_code", "venue", "city"]
 
+    CATEGORY_ALIASES = {
+        "shows": ("Shows", "Concert", "Music"),
+        "movies": ("Movies", "Cinema", "Film"),
+        "plays": ("Plays", "Theatre", "Arts"),
+        "sports": ("Sports",),
+    }
+
     def get_queryset(self):
         queryset = super().get_queryset().filter(start_time__gt=timezone.now())
         filter_serializer = EventListFilterSerializer(data=self.request.query_params)
@@ -47,7 +54,15 @@ class EventListingQuerysetMixin:
         values = filter_serializer.validated_data
 
         if "category" in values:
-            queryset = queryset.filter(category__iexact=values["category"])
+            requested = values["category"].strip()
+            aliases = self.CATEGORY_ALIASES.get(requested.lower())
+            if aliases:
+                category_query = Q()
+                for alias in aliases:
+                    category_query |= Q(category__iexact=alias)
+                queryset = queryset.filter(category_query)
+            else:
+                queryset = queryset.filter(category__iexact=requested)
         if "city" in values:
             city = values["city"].strip()
             queryset = queryset.filter(

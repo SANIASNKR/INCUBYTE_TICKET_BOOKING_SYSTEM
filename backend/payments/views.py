@@ -33,11 +33,29 @@ def _validate_method_details(method: str, details: dict, payable_amount: Decimal
         if upi_id.lower() == "fail@upi":
             return "UPI transaction declined by bank."
     elif method == Payment.Method.CARD:
+        if "card_expiry" in details:
+            return "Card expiry must use integer month and year fields, not a string."
         card_last4 = str(details.get("card_last4", "")).strip()
-        if len(card_last4) < 4 or not card_last4.isdigit():
-            return "Valid card details are required."
+        if len(card_last4) != 4 or not card_last4.isdigit():
+            return "Valid 16-digit card number is required."
         if card_last4 == "0000":
             return "Card authorization declined."
+
+        expiry_month = details.get("expiry_month")
+        expiry_year = details.get("expiry_year")
+        if type(expiry_month) is not int or type(expiry_year) is not int:
+            return "Card expiry month and year must be integers."
+        if not (1 <= expiry_month <= 12):
+            return "Expiry month must be between 1 and 12."
+
+        normalized_year = expiry_year + 2000 if expiry_year < 100 else expiry_year
+        now = timezone.now()
+        if (normalized_year, expiry_month) < (now.year, now.month) or normalized_year > now.year + 25:
+            return "Card is expired or expiry year is invalid."
+
+        card_cvv = details.get("card_cvv")
+        if type(card_cvv) is not int or not (100 <= card_cvv <= 9999):
+            return "Card CVV must be a valid 3 or 4 digit integer."
     elif method == Payment.Method.NETBANKING:
         bank = str(details.get("bank", "")).strip()
         if not bank:

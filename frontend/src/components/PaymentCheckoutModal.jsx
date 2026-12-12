@@ -11,7 +11,8 @@ export function PaymentCheckoutModal({ event, quantity, onSuccess, onClose }) {
   const [method, setMethod] = useState("upi");
   const [upiId, setUpiId] = useState("");
   const [cardNumber, setCardNumber] = useState("");
-  const [cardExpiry, setCardExpiry] = useState("");
+  const [expiryMonth, setExpiryMonth] = useState("");
+  const [expiryYear, setExpiryYear] = useState("");
   const [cardCvv, setCardCvv] = useState("");
   const [bank, setBank] = useState(BANKS[0]);
 
@@ -63,10 +64,24 @@ export function PaymentCheckoutModal({ event, quantity, onSuccess, onClose }) {
       paymentDetails = { upi_id: upiId.trim() };
     } else if (method === "card") {
       const digits = cardNumber.replace(/\D/g, "");
+      const monthInt = parseInt(expiryMonth, 10);
+      const yearInt = parseInt(expiryYear, 10);
+      const cvvInt = parseInt(cardCvv, 10);
+      if (!Number.isInteger(monthInt) || !Number.isInteger(yearInt)) {
+        setError("Expiry month and year must be valid integers.");
+        setPaying(false);
+        return;
+      }
+      if (!Number.isInteger(cvvInt)) {
+        setError("CVV must be an integer.");
+        setPaying(false);
+        return;
+      }
       paymentDetails = {
         card_last4: digits.slice(-4),
-        card_expiry: cardExpiry.trim(),
-        card_cvv_len: cardCvv.trim().length,
+        expiry_month: monthInt,
+        expiry_year: yearInt,
+        card_cvv: cvvInt,
       };
     } else if (method === "netbanking") {
       paymentDetails = { bank };
@@ -227,28 +242,45 @@ export function PaymentCheckoutModal({ event, quantity, onSuccess, onClose }) {
               )}
 
               {method === "card" && (
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="field-label sm:col-span-2">
+                <div className="grid gap-3 sm:grid-cols-3">
+                  <label className="field-label sm:col-span-3">
                     Card Number
                     <input
                       type="text"
                       inputMode="numeric"
-                      maxLength="19"
+                      pattern="[0-9]*"
+                      maxLength="16"
                       value={cardNumber}
-                      onChange={(e) => setCardNumber(e.target.value)}
-                      placeholder="4111 1111 1111 4242"
+                      onChange={(e) => setCardNumber(e.target.value.replace(/\D/g, "").slice(0, 16))}
+                      placeholder="4111111111114242"
                       className="field-input"
                       required
                     />
                   </label>
                   <label className="field-label">
-                    Expiry (MM/YY)
+                    Expiry Month (MM)
                     <input
                       type="text"
-                      maxLength="5"
-                      value={cardExpiry}
-                      onChange={(e) => setCardExpiry(e.target.value)}
-                      placeholder="12/28"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength="2"
+                      value={expiryMonth}
+                      onChange={(e) => setExpiryMonth(e.target.value.replace(/\D/g, "").slice(0, 2))}
+                      placeholder="12"
+                      className="field-input"
+                      required
+                    />
+                  </label>
+                  <label className="field-label">
+                    Expiry Year (YYYY)
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
+                      maxLength="4"
+                      value={expiryYear}
+                      onChange={(e) => setExpiryYear(e.target.value.replace(/\D/g, "").slice(0, 4))}
+                      placeholder="2028"
                       className="field-input"
                       required
                     />
@@ -257,9 +289,11 @@ export function PaymentCheckoutModal({ event, quantity, onSuccess, onClose }) {
                     CVV
                     <input
                       type="password"
+                      inputMode="numeric"
+                      pattern="[0-9]*"
                       maxLength="4"
                       value={cardCvv}
-                      onChange={(e) => setCardCvv(e.target.value)}
+                      onChange={(e) => setCardCvv(e.target.value.replace(/\D/g, "").slice(0, 4))}
                       placeholder="123"
                       className="field-input"
                       required

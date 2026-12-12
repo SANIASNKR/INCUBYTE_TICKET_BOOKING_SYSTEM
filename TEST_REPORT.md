@@ -3,7 +3,7 @@
 ## Backend Test Suite (Django + PostgreSQL)
 
 - **Command:** `..\venv\Scripts\python.exe manage.py test accounts events payments --keepdb`
-- **Result:** **76 tests ran, 76 passed (OK)** in 85.485s
+- **Result:** **78 tests ran, 78 passed (OK)**
 - **Covered Suites:**
   - `accounts.tests` — User registration, JWT login/refresh, duplicate email/username, password validation, protected endpoints.
   - `events.tests` — Event model validation, staff CRUD permissions, seat booking & row-level locking, concurrency (`APITransactionTestCase`), cancellation & double-cancel protection.
@@ -21,10 +21,10 @@
 ## Frontend Test Suite (Vitest + React Testing Library)
 
 - **Command:** `npm test`
-- **Result:** **3 test files, 11 tests passed**
+- **Result:** **3 test files, 12 tests passed**
 - **Covered Suites:**
   - `src/App.test.jsx` (5 tests) — Header search bar, 5-city location dropdown (`Ahmedabad`, `Pune`, `Chandigarh`, `Delhi`, `Mumbai`), `Sign in` button, left category tabs (`Shows`, `Movies`, `Plays`, `Sports`), right-side `Offers` & `Gift Cards` only, moving carousel navigation & timer auto-advance, sold-out button state, and date/price filter forwarding.
   - `src/OffersAdmin.test.jsx` (4 tests) — Offers listing & promo validation, Gift Card purchase & balance lookup, Admin `+ Seats` modal (`addSeats`), and `My Bookings` `confirmed` status & cancellation.
-  - `src/PaymentCheckout.test.jsx` (2 tests) — Payment Checkout modal order creation, promo code recalculation, UPI payment verification, and gateway decline error handling.
+  - `src/PaymentCheckout.test.jsx` (3 tests) — Payment Checkout modal order creation, promo code recalculation, UPI payment verification, gateway decline error handling, and strict integer card expiry month/year validation.
 - **Production Build:**
-  - `npm run build` (`vite build`) — Succeeded (`dist/` generated in 527ms).
+  - `npm run build` (`vite build`) — Succeeded (`dist/` generated in 618ms).

@@ -84,6 +84,25 @@ class CityFilteringAndPDFComplianceTests(APITestCase):
             ["PUNPLAY01"],
         )
 
+    def test_category_tabs_include_mapped_legacy_categories(self):
+        Event.objects.create(
+            title="Legacy Concert",
+            description="Music concert",
+            event_code="LEGCON01",
+            venue="Arena",
+            city="Mumbai",
+            category="Concert",
+            start_time=self.now + timedelta(days=4),
+            ticket_price=Decimal("600.00"),
+            total_seats=50,
+            available_seats=50,
+        )
+        response = self.client.get("/api/events/", {"category": "Shows"})
+        self.assertEqual(response.status_code, 200)
+        codes = {item["event_code"] for item in response.data}
+        self.assertIn("MUMSHOW01", codes)
+        self.assertIn("LEGCON01", codes)
+
     def test_booking_stores_total_price_and_confirmed_status(self):
         self.client.force_authenticate(user=self.user)
         response = self.client.post(

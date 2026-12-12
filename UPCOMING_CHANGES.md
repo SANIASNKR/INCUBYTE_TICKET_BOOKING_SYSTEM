@@ -94,7 +94,14 @@ This document tracks all planned enhancements to the Event Ticket Booking System
 ### Step 8: Final Verification, Test Report & Documentation
 - **Status:** Completed
 - **Tasks:**
-  - [x] Run full backend test suite (`manage.py test accounts events payments --keepdb` — **76/76 tests passed**), `manage.py check` (0 issues), and `manage.py makemigrations --check --dry-run` (No changes detected).
-  - [x] Run full frontend test suite (`npm test` — **11/11 tests passed across 3 test files**) and production build (`npm run build` — built in 527ms).
+  - [x] Run full backend test suite (`manage.py test accounts events payments --keepdb` — **78/78 tests passed**), `manage.py check` (0 issues), and `manage.py makemigrations --check --dry-run` (No changes detected).
+  - [x] Run full frontend test suite (`npm test` — **12/12 tests passed across 3 test files**) and production build (`npm run build`).
   - [x] Update `README.md` with setup instructions, API overview, payment gateway docs, and `"My AI Usage"` section, plus `TEST_REPORT.md`.
   - [x] Update `UPCOMING_CHANGES.md` marking all steps complete.
+
+### Step 9: Category Backfill & Strict Integer Card Expiry Fix (TDD)
+- **Status:** Completed
+- **Tasks:**
+  - [x] Backfilled existing `SAMPLE-2027-*` DB rows from `Other` into `Shows`/`Plays` with `city` mapped from venue (`0007_backfill_sample_event_categories`), added `seed_demo_events` command so `Shows`, `Movies`, `Plays`, `Sports`, and all 5 cities have upcoming events, and added category alias mapping (`Shows` → `Shows`/`Concert`/`Music`, `Plays` → `Plays`/`Theatre`/`Arts`).
+  - [x] Enforced strict integer `expiry_month`, `expiry_year`, and `card_cvv` (rejecting string `card_expiry` / non-integer values on backend and stripping non-digits in `PaymentCheckoutModal` on frontend).
+  - [x] Verified with RED → GREEN TDD across `payments.tests`, `events.test_city_booking_offers`, and `PaymentCheckout.test.jsx`.

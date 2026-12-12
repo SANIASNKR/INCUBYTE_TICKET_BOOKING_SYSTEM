@@ -113,7 +113,12 @@ class PaymentGatewayAPITests(APITestCase):
             {
                 "order_id": order_id,
                 "method": "card",
-                "payment_details": {"card_last4": "4242", "card_expiry": "12/28"},
+                "payment_details": {
+                    "card_last4": "4242",
+                    "expiry_month": 12,
+                    "expiry_year": 2028,
+                    "card_cvv": 123,
+                },
             },
             format="json",
         )
@@ -124,7 +129,12 @@ class PaymentGatewayAPITests(APITestCase):
             {
                 "order_id": order_id,
                 "method": "card",
-                "payment_details": {"card_last4": "4242", "card_expiry": "12/28"},
+                "payment_details": {
+                    "card_last4": "4242",
+                    "expiry_month": 12,
+                    "expiry_year": 2028,
+                    "card_cvv": 123,
+                },
             },
             format="json",
         )
@@ -187,3 +197,44 @@ class PaymentGatewayAPITests(APITestCase):
         history_resp = self.client.get("/api/payments/me/")
         self.assertEqual(history_resp.status_code, 200)
         self.assertEqual(history_resp.data[0]["status"], "refunded")
+
+    def test_card_payment_rejects_string_expiry_and_requires_integer_month_year(self):
+        self.client.force_authenticate(user=self.user)
+        order_resp = self.client.post(
+            "/api/payments/create-order/",
+            {"event_id": self.event.pk, "quantity": 1},
+            format="json",
+        )
+        order_id = order_resp.data["order_id"]
+
+        invalid_details = [
+            {"card_last4": "4242", "card_expiry": "DEEEP", "card_cvv": 123},
+            {"card_last4": "4242", "expiry_month": "12", "expiry_year": "2028", "card_cvv": 123},
+            {"card_last4": "4242", "expiry_month": True, "expiry_year": 2028, "card_cvv": 123},
+            {"card_last4": "4242", "expiry_month": 13, "expiry_year": 2028, "card_cvv": 123},
+            {"card_last4": "4242", "expiry_month": 1, "expiry_year": 2020, "card_cvv": 123},
+        ]
+        for details in invalid_details:
+            with self.subTest(details=details):
+                resp = self.client.post(
+                    "/api/payments/verify/",
+                    {"order_id": order_id, "method": "card", "payment_details": details},
+                    format="json",
+                )
+                self.assertEqual(resp.status_code, 402)
+
+        ok_resp = self.client.post(
+            "/api/payments/verify/",
+            {
+                "order_id": order_id,
+                "method": "card",
+                "payment_details": {
+                    "card_last4": "4242",
+                    "expiry_month": 12,
+                    "expiry_year": 2028,
+                    "card_cvv": 123,
+                },
+            },
+            format="json",
+        )
+        self.assertEqual(ok_resp.status_code, 200)

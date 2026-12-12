@@ -157,4 +157,55 @@ describe("Payment Gateway Checkout Flow", () => {
     });
     expect(screen.getByRole("dialog", { name: /checkout/i })).toBeInTheDocument();
   });
+
+  it("enforces strictly integer card expiry month/year and ignores non-digit strings", async () => {
+    const user = userEvent.setup();
+    api.createPaymentOrder.mockResolvedValue({
+      order_id: "order_card1",
+      gross_amount: "500.00",
+      offer_discount: "0.00",
+      gift_card_amount: "0.00",
+      payable_amount: "500.00",
+    });
+    api.verifyPayment.mockResolvedValue({
+      payment: { order_id: "order_card1", payment_id: "pay_card1", status: "paid" },
+      booking: { id: 90, event: 21, status: "confirmed" },
+    });
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByRole("button", { name: "Book" })).toBeInTheDocument());
+
+    await user.click(screen.getByRole("button", { name: "Book" }));
+    await waitFor(() => expect(screen.getByRole("dialog", { name: /checkout/i })).toBeInTheDocument());
+
+    await user.click(screen.getByRole("tab", { name: "Card" }));
+
+    const cardInput = screen.getByLabelText(/card number/i);
+    const monthInput = screen.getByLabelText(/expiry month/i);
+    const yearInput = screen.getByLabelText(/expiry year/i);
+    const cvvInput = screen.getByLabelText(/cvv/i);
+
+    await user.type(monthInput, "DEEEP");
+    expect(monthInput.value).toBe("");
+
+    await user.type(cardInput, "4111111111114242");
+    await user.type(monthInput, "12");
+    await user.type(yearInput, "2028");
+    await user.type(cvvInput, "123");
+
+    await user.click(screen.getByRole("button", { name: /pay ₹500/i }));
+
+    await waitFor(() => {
+      expect(api.verifyPayment).toHaveBeenCalledWith({
+        order_id: "order_card1",
+        method: "card",
+        payment_details: {
+          card_last4: "4242",
+          expiry_month: 12,
+          expiry_year: 2028,
+          card_cvv: 123,
+        },
+      });
+    });
+  });
 });
