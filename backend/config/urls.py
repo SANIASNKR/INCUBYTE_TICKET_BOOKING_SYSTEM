@@ -11,6 +11,10 @@ def health_check(_request):
     return JsonResponse({"status": "ok"})
 
 
+def serve_frontend_asset(request, path):
+    return serve(request, path, document_root=settings.FRONTEND_DIST_DIR / "assets")
+
+
 def spa_index(_request):
     index_path = settings.FRONTEND_DIST_DIR / "index.html"
     if index_path.exists():
@@ -26,11 +30,7 @@ urlpatterns = [
     path("api/events/", include("events.urls")),
     path("api/bookings/", include("events.booking_urls")),
     path("api/payments/", include("payments.urls")),
-    re_path(
-        r"^assets/(?P<path>.*)$",
-        serve,
-        {"document_root": settings.FRONTEND_DIST_DIR / "assets"},
-    ),
+    re_path(r"^assets/(?P<path>.*)$", serve_frontend_asset),
     re_path(
         r"^(?!api(?:/|$)|admin(?:/|$)|static(?:/|$)|assets(?:/|$)).*$",
         spa_index,
