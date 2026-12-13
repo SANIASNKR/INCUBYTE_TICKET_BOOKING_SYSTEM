@@ -62,6 +62,18 @@ class Command(BaseCommand):
                 "available_seats": 240,
             },
             {
+                "event_code": "SHW-2027-001",
+                "title": "Indie Acoustic Night",
+                "description": "Live acoustic concert featuring indie artists.",
+                "venue": "NCPA Tata Theatre",
+                "city": "Mumbai",
+                "category": "Shows",
+                "start_time": now + timedelta(days=4),
+                "ticket_price": Decimal("750.00"),
+                "total_seats": 200,
+                "available_seats": 165,
+            },
+            {
                 "event_code": "PLY-2027-001",
                 "title": "Waiting for Godot",
                 "description": "Contemporary stage adaptation in two acts.",

@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import App from "./App.jsx";
-import { api } from "./api.js";
+import { api, getAccessToken } from "./api.js";
 
 vi.mock("./api.js", () => ({
   getAccessToken: vi.fn(() => null),
@@ -178,5 +178,16 @@ describe("Event Booking App - Layout, Navigation, Location & Carousel", () => {
         expect.objectContaining({ min_price: "200" })
       );
     });
+  });
+
+  it("recovers gracefully on startup when an expired token causes getProfile to reject", async () => {
+    getAccessToken.mockReturnValueOnce("stale-jwt");
+    api.getProfile.mockRejectedValueOnce(new Error("Given token not valid for any token type"));
+
+    render(<App />);
+    await waitFor(() => expect(screen.getByText("Mr. & Mrs. Grey")).toBeInTheDocument());
+
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign in" })).toBeInTheDocument();
   });
 });

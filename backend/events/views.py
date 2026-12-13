@@ -2,6 +2,7 @@ from decimal import Decimal
 
 from django.db import transaction
 from django.db.models import Q
+from django.db.models.deletion import ProtectedError
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import filters, generics, status
@@ -95,6 +96,15 @@ class EventSearchView(EventListingQuerysetMixin, generics.ListAPIView):
 class EventDetailView(StaffWritePermissionsMixin, generics.RetrieveUpdateDestroyAPIView):
     queryset = Event.objects.all()
     serializer_class = EventSerializer
+
+    def destroy(self, request, *args, **kwargs):
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {"detail": "Cannot delete an event that has existing bookings or payments."},
+                status=status.HTTP_409_CONFLICT,
+            )
 
 
 class EventAddSeatsView(APIView):

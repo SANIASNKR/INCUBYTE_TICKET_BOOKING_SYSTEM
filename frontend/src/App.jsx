@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api, clearTokens, getAccessToken } from "./api.js";
 import { EventCard } from "./components/EventCard.jsx";
 import { HeaderNav } from "./components/HeaderNav.jsx";
@@ -115,9 +115,12 @@ export default function App() {
     [search, city, category, dateFrom, dateTo, minPrice, maxPrice]
   );
 
+  const isInitialFilterMount = useRef(true);
+
   const loadEvents = useCallback(async () => {
     const data = await api.listEvents(buildCurrentFilters());
     setEvents(data);
+    setError("");
   }, [buildCurrentFilters]);
 
   const loadUserCollections = useCallback(async () => {
@@ -126,12 +129,21 @@ export default function App() {
       setGiftCards([]);
       return;
     }
-    const [bookingData, cardData] = await Promise.all([
-      api.listBookings(),
-      api.listGiftCards().catch(() => []),
-    ]);
-    setBookings(bookingData);
-    setGiftCards(cardData);
+    try {
+      const [bookingData, cardData] = await Promise.all([
+        api.listBookings(),
+        api.listGiftCards().catch(() => []),
+      ]);
+      setBookings(bookingData);
+      setGiftCards(cardData);
+    } catch (err) {
+      if (!getAccessToken()) {
+        setUser(null);
+        setBookings([]);
+        setGiftCards([]);
+      }
+      throw err;
+    }
   }, []);
 
   useEffect(() => {
@@ -139,7 +151,7 @@ export default function App() {
     Promise.all([
       api.listEvents({}),
       api.listOffers().catch(() => []),
-      getAccessToken() ? api.getProfile() : Promise.resolve(null),
+      getAccessToken() ? api.getProfile().catch(() => null) : Promise.resolve(null),
     ])
       .then(async ([eventData, offerData, profile]) => {
         if (!active) return;
@@ -147,7 +159,7 @@ export default function App() {
         setOffers(offerData);
         setUser(profile);
         if (profile) {
-          await loadUserCollections();
+          await loadUserCollections().catch(() => {});
         }
       })
       .catch((err) => {
@@ -162,6 +174,10 @@ export default function App() {
   }, [loadUserCollections]);
 
   useEffect(() => {
+    if (isInitialFilterMount.current) {
+      isInitialFilterMount.current = false;
+      return undefined;
+    }
     const timer = setTimeout(() => {
       loadEvents().catch((err) => setError(err.message));
     }, 150);

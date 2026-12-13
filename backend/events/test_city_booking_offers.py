@@ -2,6 +2,7 @@ from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib.auth import get_user_model
+from django.core.management import call_command
 from django.utils import timezone
 from rest_framework.test import APITestCase
 
@@ -180,6 +181,52 @@ class CityFilteringAndPDFComplianceTests(APITestCase):
         cancelled = self.client.post(f"/api/bookings/{booking_id}/cancel")
         self.assertEqual(cancelled.status_code, 200)
         self.assertEqual(cancelled.data["status"], "cancelled")
+
+    def test_delete_event_with_bookings_returns_409_instead_of_500(self):
+        self.client.force_authenticate(user=self.user)
+        booked = self.client.post(
+            f"/api/events/{self.mumbai_show.pk}/book",
+            {"tickets": 1},
+            format="json",
+        )
+        self.assertEqual(booked.status_code, 201)
+
+        self.client.force_authenticate(user=self.admin)
+        delete_resp = self.client.delete(f"/api/events/{self.mumbai_show.pk}/")
+        self.assertEqual(delete_resp.status_code, 409)
+        self.assertIn("detail", delete_resp.data)
+
+    def test_negative_ticket_price_rejected(self):
+        self.client.force_authenticate(user=self.admin)
+        resp = self.client.post(
+            "/api/events/",
+            {
+                "title": "Negative Price Event",
+                "description": "Invalid price",
+                "event_code": "NEGPRICE01",
+                "venue": "Venue",
+                "city": "Mumbai",
+                "category": "Shows",
+                "start_time": (self.now + timedelta(days=5)).isoformat(),
+                "ticket_price": "-10.00",
+                "total_seats": 10,
+                "available_seats": 10,
+            },
+            format="json",
+        )
+        self.assertEqual(resp.status_code, 400)
+        self.assertIn("ticket_price", resp.data)
+
+    def test_health_check_and_seed_demo_events(self):
+        health = self.client.get("/api/health/")
+        self.assertEqual(health.status_code, 200)
+        self.assertEqual(health.json(), {"status": "ok"})
+
+        call_command("seed_demo_events")
+        for category in ("Shows", "Movies", "Plays", "Sports"):
+            resp = self.client.get("/api/events/", {"category": category})
+            self.assertEqual(resp.status_code, 200)
+            self.assertGreaterEqual(len(resp.data), 1, f"Missing seeded {category}")
 
 
 class OfferAndGiftCardAPITests(APITestCase):

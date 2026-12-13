@@ -16,25 +16,38 @@ export function clearTokens() {
   sessionStorage.removeItem(REFRESH_KEY);
 }
 
-async function refreshAccessToken() {
-  const refresh = sessionStorage.getItem(REFRESH_KEY);
-  if (!refresh) {
-    clearTokens();
-    return null;
-  }
+let refreshPromise = null;
 
-  const response = await fetch(`${API_BASE}/auth/token/refresh/`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ refresh }),
-  });
-  if (!response.ok) {
-    clearTokens();
-    return null;
+async function refreshAccessToken() {
+  if (refreshPromise) return refreshPromise;
+  refreshPromise = (async () => {
+    const refresh = sessionStorage.getItem(REFRESH_KEY);
+    if (!refresh) {
+      clearTokens();
+      return null;
+    }
+
+    const response = await fetch(`${API_BASE}/auth/token/refresh/`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh }),
+    });
+    if (!response.ok) {
+      clearTokens();
+      return null;
+    }
+    const tokens = await response.json();
+    sessionStorage.setItem(ACCESS_KEY, tokens.access);
+    if (tokens.refresh) {
+      sessionStorage.setItem(REFRESH_KEY, tokens.refresh);
+    }
+    return tokens.access;
+  })();
+  try {
+    return await refreshPromise;
+  } finally {
+    refreshPromise = null;
   }
-  const tokens = await response.json();
-  sessionStorage.setItem(ACCESS_KEY, tokens.access);
-  return tokens.access;
 }
 
 export async function apiRequest(path, options = {}, canRefresh = true) {
@@ -47,9 +60,12 @@ export async function apiRequest(path, options = {}, canRefresh = true) {
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
   const response = await fetch(`${API_BASE}${path}`, { ...fetchOptions, headers });
-  if (response.status === 401 && canRefresh && token) {
-    const nextToken = await refreshAccessToken();
-    if (nextToken) return apiRequest(path, options, false);
+  if (response.status === 401 && token) {
+    if (canRefresh) {
+      const nextToken = await refreshAccessToken();
+      if (nextToken) return apiRequest(path, options, false);
+    }
+    clearTokens();
   }
 
   if (response.status === 204) return null;
@@ -100,11 +116,12 @@ export const api = {
   getBooking: (id) => apiRequest(`/bookings/${id}/`),
   cancelBooking: (id) =>
     apiRequest(`/bookings/${id}/cancel/`, { method: "POST" }),
-  listOffers: () => apiRequest("/events/offers/"),
+  listOffers: () => apiRequest("/events/offers/", { skipAuth: true }),
   validateOffer: (code, amount) =>
     apiRequest("/events/offers/validate/", {
       method: "POST",
       body: JSON.stringify({ code, amount }),
+      skipAuth: true,
     }),
   listGiftCards: () => apiRequest("/events/gift-cards/"),
   purchaseGiftCard: (payload) =>
@@ -116,6 +133,7 @@ export const api = {
     apiRequest("/events/gift-cards/validate/", {
       method: "POST",
       body: JSON.stringify({ code }),
+      skipAuth: true,
     }),
   createPaymentOrder: (payload) =>
     apiRequest("/payments/create-order/", {

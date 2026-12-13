@@ -23,6 +23,9 @@ class EventSerializer(serializers.ModelSerializer):
             "created_at",
         ]
         read_only_fields = ["id", "created_at"]
+        extra_kwargs = {
+            "ticket_price": {"min_value": Decimal("0.00")},
+        }
 
     def validate(self, attrs):
         total_seats = attrs.get(

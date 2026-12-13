@@ -106,13 +106,21 @@ export function AuthModal({ onClose, onAuthenticated, setNotice }) {
   );
 }
 
+function toLocalDatetimeInputValue(isoString) {
+  if (!isoString) return "";
+  const date = new Date(isoString);
+  if (Number.isNaN(date.getTime())) return "";
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
 export function EventEditorModal({ event, onSave, onClose }) {
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState("");
   const initial = event
     ? {
         ...event,
-        start_time: new Date(event.start_time).toISOString().slice(0, 16),
+        start_time: toLocalDatetimeInputValue(event.start_time),
       }
     : {
         title: "",
@@ -132,6 +140,12 @@ export function EventEditorModal({ event, onSave, onClose }) {
     setBusy(true);
     setFormError("");
     const data = new FormData(e.currentTarget);
+    const parsedStart = new Date(data.get("start_time"));
+    if (Number.isNaN(parsedStart.getTime())) {
+      setFormError("Please enter a valid start date and time.");
+      setBusy(false);
+      return;
+    }
     const payload = {
       title: data.get("title"),
       description: data.get("description"),
@@ -139,7 +153,7 @@ export function EventEditorModal({ event, onSave, onClose }) {
       venue: data.get("venue"),
       city: data.get("city"),
       category: data.get("category"),
-      start_time: new Date(data.get("start_time")).toISOString(),
+      start_time: parsedStart.toISOString(),
       ticket_price: data.get("ticket_price"),
       total_seats: Number(data.get("total_seats")),
       available_seats: Number(data.get("available_seats")),

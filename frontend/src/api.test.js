@@ -74,4 +74,50 @@ describe("API authentication headers", () => {
     const [, options] = fetch.mock.calls[0];
     expect(options.headers.get("Authorization")).toBe("Bearer valid-access-token");
   });
+
+  it("calls public offers and gift-card validation endpoints without stale auth headers", async () => {
+    sessionStorage.setItem("gather_access", "stale-access-token");
+    fetch.mockImplementation(async (_url, options) => {
+      if (options.headers.get("Authorization")) {
+        return jsonResponse({ detail: "Token is invalid" }, 401);
+      }
+      return jsonResponse({ ok: true });
+    });
+
+    await expect(api.listOffers()).resolves.toEqual({ ok: true });
+    await expect(api.validateOffer("CRED100", 1000)).resolves.toEqual({ ok: true });
+    await expect(api.validateGiftCard("GIFT-1234-5678")).resolves.toEqual({ ok: true });
+
+    expect(fetch).toHaveBeenCalledTimes(3);
+    for (const [, options] of fetch.mock.calls) {
+      expect(options.headers.get("Authorization")).toBeNull();
+    }
+  });
+
+  it("deduplicates concurrent token refreshes and clears tokens if retry still fails", async () => {
+    sessionStorage.setItem("gather_access", "expired-token");
+    sessionStorage.setItem("gather_refresh", "valid-refresh");
+
+    fetch.mockImplementation(async (url, options) => {
+      if (url.endsWith("/auth/token/refresh/")) {
+        return jsonResponse({ access: "new-access-token" });
+      }
+      if (options.headers.get("Authorization") === "Bearer new-access-token") {
+        return jsonResponse({ ok: true });
+      }
+      return jsonResponse({ detail: "Expired" }, 401);
+    });
+
+    const [r1, r2] = await Promise.all([
+      apiRequest("/bookings/me/"),
+      apiRequest("/events/gift-cards/"),
+    ]);
+
+    expect(r1).toEqual({ ok: true });
+    expect(r2).toEqual({ ok: true });
+    const refreshCalls = fetch.mock.calls.filter(([url]) =>
+      url.endsWith("/auth/token/refresh/"),
+    );
+    expect(refreshCalls).toHaveLength(1);
+  });
 });
