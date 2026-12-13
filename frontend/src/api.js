@@ -18,7 +18,10 @@ export function clearTokens() {
 
 async function refreshAccessToken() {
   const refresh = sessionStorage.getItem(REFRESH_KEY);
-  if (!refresh) return null;
+  if (!refresh) {
+    clearTokens();
+    return null;
+  }
 
   const response = await fetch(`${API_BASE}/auth/token/refresh/`, {
     method: "POST",
@@ -35,14 +38,15 @@ async function refreshAccessToken() {
 }
 
 export async function apiRequest(path, options = {}, canRefresh = true) {
-  const headers = new Headers(options.headers || {});
-  if (options.body && !(options.body instanceof FormData)) {
+  const { skipAuth = false, ...fetchOptions } = options;
+  const headers = new Headers(fetchOptions.headers || {});
+  if (fetchOptions.body && !(fetchOptions.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
-  const token = getAccessToken();
+  const token = skipAuth ? null : getAccessToken();
   if (token) headers.set("Authorization", `Bearer ${token}`);
 
-  const response = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  const response = await fetch(`${API_BASE}${path}`, { ...fetchOptions, headers });
   if (response.status === 401 && canRefresh && token) {
     const nextToken = await refreshAccessToken();
     if (nextToken) return apiRequest(path, options, false);
@@ -74,8 +78,9 @@ function buildEventQuery(filters = {}) {
 }
 
 export const api = {
-  listEvents: (filters = {}) => apiRequest(`/events/${buildEventQuery(filters)}`),
-  getEvent: (id) => apiRequest(`/events/${id}/`),
+  listEvents: (filters = {}) =>
+    apiRequest(`/events/${buildEventQuery(filters)}`, { skipAuth: true }),
+  getEvent: (id) => apiRequest(`/events/${id}/`, { skipAuth: true }),
   createEvent: (event) =>
     apiRequest("/events/", { method: "POST", body: JSON.stringify(event) }),
   updateEvent: (id, event) =>
