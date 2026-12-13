@@ -31,7 +31,7 @@ DEBUG = os.getenv("DEBUG", "false").strip().lower() in {"1", "true", "yes", "on"
 
 ALLOWED_HOSTS = [
     host.strip()
-    for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+    for host in os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1","https://incubyte-ticket-booking-system-2.onrender.com/").split(",")
     if host.strip()
 ]
 CSRF_TRUSTED_ORIGINS = [
